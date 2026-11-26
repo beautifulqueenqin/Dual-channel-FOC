@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "app_config.h"
+#include "app_current_diag.h"
 #include "bsp_current.h"
 #include "bsp_encoder.h"
 #include "bsp_pwm.h"
@@ -17,6 +18,7 @@
 /* -------------------------------------------------------------------------- */
 
 #define APP_CURRENT_CALIBRATION_SAMPLES (256U)
+#define APP_DRV_ENABLE_SETTLE_MS       (10U)
 
 /* Encoder continuity-test parameters. */
 #define APP_ENCODER_TEST_MOTOR_ID      (MOTOR_ID_0)
@@ -118,11 +120,17 @@ void App_Init(void)
         DualMotor_Init(
             &app_dual_motor,
             AppConfig_GetDualMotorConfig());
+
+    if (app_dual_motor_initialized)
+    {
+        (void)AppCurrentDiagnostic_Start();
+    }
 }
 
 void App_Loop(void)
 {
     /* Keep this loop non-blocking; hardware timers own fast control timing. */
+    AppCurrentDiagnostic_Run();
     App_TestEncoderContinuity();
     App_ProcessSafetyFault();
 }
@@ -156,24 +164,36 @@ static bool App_CalibrateCurrentSensors(void)
         return false;
     }
 
-    /* Arm ADC injected conversions before starting the PWM trigger. */
+    /* Arm ADC injected conversions before starting the timer trigger. */
     if (!BspCurrent_Start())
     {
         return false;
     }
 
-    /* EN_GATE is still low, so PWM can safely provide ADC trigger events. */
-    if (!BspPwm_Start())
+    /* Start timer updates only; keep all power PWM outputs disabled. */
+    if (!BspPwm_StartAdcTriggerOnly())
     {
         BspCurrent_Stop();
         return false;
     }
 
+    /* Enable the DRV8301 current amplifiers after the outputs are disabled. */
+    if (!BspSafety_TryEnablePowerStage())
+    {
+        BspPwm_Stop();
+        BspCurrent_Stop();
+        return false;
+    }
+
+    /* Allow the DRV8301 analog blocks to leave standby before calibration. */
+    HAL_Delay(APP_DRV_ENABLE_SETTLE_MS);
+
     calibration_ok =
         BspCurrent_CalibrateOffsets(
             APP_CURRENT_CALIBRATION_SAMPLES);
 
-    /* Always stop PWM and ADC after calibration. */
+    /* Always disable the gate and stop ADC/timer activity after calibration. */
+    BspSafety_DisablePowerStage();
     BspPwm_Stop();
     BspCurrent_Stop();
 

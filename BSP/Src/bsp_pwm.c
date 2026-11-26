@@ -15,6 +15,9 @@ static uint32_t BspPwm_DutyToCompare(
 static bool BspPwm_StartTimer(
     TIM_HandleTypeDef *timer);
 
+static bool BspPwm_StartTriggerTimer(
+    TIM_HandleTypeDef *timer);
+
 static void BspPwm_StopTimer(
     TIM_HandleTypeDef *timer);
 
@@ -52,6 +55,27 @@ bool BspPwm_Start(void)
     }
 
     if (!BspPwm_StartTimer(&htim8))
+    {
+        BspPwm_Stop();
+        return false;
+    }
+
+    return true;
+}
+
+bool BspPwm_StartAdcTriggerOnly(void)
+{
+    /*
+     * Start only the timer counters.  No CCER output is enabled, so the
+     * gate-driver input pins remain inactive while ADC triggers run.
+     */
+    if (!BspPwm_StartTriggerTimer(&htim1))
+    {
+        BspPwm_Stop();
+        return false;
+    }
+
+    if (!BspPwm_StartTriggerTimer(&htim8))
     {
         BspPwm_Stop();
         return false;
@@ -200,6 +224,12 @@ static bool BspPwm_StartTimer(
     return true;
 }
 
+static bool BspPwm_StartTriggerTimer(
+    TIM_HandleTypeDef *timer)
+{
+    return (HAL_TIM_Base_Start(timer) == HAL_OK);
+}
+
 static void BspPwm_StopTimer(
     TIM_HandleTypeDef *timer)
 {
@@ -230,4 +260,7 @@ static void BspPwm_StopTimer(
     (void)HAL_TIM_OC_Stop(
         timer,
         TIM_CHANNEL_4);
+
+    /* Also stop update events used as ADC injected triggers. */
+    (void)HAL_TIM_Base_Stop(timer);
 }

@@ -18,6 +18,16 @@ void BspPwm_Init(void);
 bool BspPwm_Start(void);
 
 /**
+ * @brief Starts timer update events without enabling any PWM output channel.
+ *
+ * This mode is intended for ADC injected-trigger bring-up and calibration.
+ * The power-stage gate outputs remain disabled.
+ *
+ * @return True when both timer bases start successfully.
+ */
+bool BspPwm_StartAdcTriggerOnly(void);
+
+/**
  * @brief Stops all PWM outputs.
  */
 void BspPwm_Stop(void);
