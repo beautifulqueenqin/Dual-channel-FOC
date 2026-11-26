@@ -4,20 +4,39 @@ Firmware project for an STM32F405-based dual-channel field-oriented control (FOC
 
 ## Development Log
 
-### 2026-11-08 — PI Control and Core FOC Mathematics
+### 2026-11-08 — Project Foundation and FOC Mathematics
 
+- Created the STM32F405 dual-channel FOC firmware project, CMake build presets, STM32CubeMX configuration, and debugger launch configuration.
 - Added shared motor-control data types for phase current, alpha-beta current and voltage, d-q current and voltage, PWM duty, motor identifiers, and sine/cosine values.
 - Added a reusable discrete PI controller with output limiting and conditional-integration anti-windup.
-- Added the pure FOC mathematics module:
-  - value clamping;
-  - Clarke transformation;
-  - electrical-angle sine and cosine calculation;
-  - Park transformation;
-  - inverse Park transformation;
-  - min-max SVPWM with bus-voltage limiting.
-- Kept the control algorithms independent of STM32 HAL and peripheral registers for portability and reuse.
+- Added the portable FOC mathematics module: Clarke, Park, inverse Park, electrical-angle sine/cosine, value clamping, and bus-voltage-limited min-max SVPWM.
+- Kept the control algorithms independent of STM32 HAL and peripheral registers.
 - Updated the `nFAULT` GPIO configuration to use an internal pull-up on the falling-edge interrupt input.
 - Verified the PI and FOC mathematics source files with strict C syntax checks.
+
+### 2026-11-12 — Dual-Motor Runtime and Host Tests
+
+- Added the reusable single-motor FOC state and the dual-motor coordinator.
+- Added motor configuration, initialization state, enable/disable handling, and software fault transition support.
+- Added host-side tests for the FOC motor and dual-motor modules.
+- Added the corresponding CMake test targets and kept the motor-control modules portable outside the STM32 target.
+
+### 2026-11-16 — BSP Bring-Up and Encoder Diagnostics
+
+- Added the board-support layers for PWM, injected ADC current sensing, SPI encoder sampling, DRV8301 safety control, and application configuration.
+- Added zero-current ADC offset calibration and reconstructed three-phase current access.
+- Added `EN_GATE` control, active-low `nFAULT` fault handling, a software fault latch, and safe power-stage shutdown.
+- Added encoder diagnostics for raw-angle validity, wrap-aware continuity, large-step detection, direction detection, mechanical-angle conversion, and electrical-angle conversion.
+- Kept encoder and safety diagnostic values visible to the debugger for board bring-up.
+
+### 2026-11-26 — ADC Trigger Bring-Up and Current Diagnostics
+
+- Added `BspPwm_StartAdcTriggerOnly()` to start timer update events without enabling any PWM output channel.
+- Changed both injected ADC groups to use the verified `TIM1_TRGO` trigger path instead of the unverified independent `TIM1_CC4`/`TIM8_CC4` path.
+- Added the non-blocking `AppCurrentDiagnostic` module with debugger-visible sample counters, invalid-sample counters, validity flags, and reconstructed phase currents.
+- Added a safe startup order: ADC first, timer-only trigger second, safety-gated `EN_GATE` enable third, settling delay, then calibration/diagnostics.
+- Verified on hardware that the injected ADC sample counters can increase continuously on both motor channels.
+- Hardware power-stage validation remains open: with `PVDD1` and `EN_GATE` present, the DRV8301 internal `AVDD`, `DVDD`, and `GVDD` rails still require confirmation at the actual device pins.
 
 ## Current Scope
 
